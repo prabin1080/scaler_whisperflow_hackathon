@@ -6,6 +6,7 @@ import { z } from "zod";
 import { env } from "@/lib/config";
 import { db, schema } from "@/lib/db/client";
 import { AppError, route } from "@/lib/errors";
+import { REQUIRED_FILES } from "@/lib/server/debrief";
 import { extFor, storage } from "@/lib/storage";
 
 const Body = z.object({
@@ -24,7 +25,12 @@ export const POST = route(async (req: Request) => {
   }
   if (!/^(audio|video)\//.test(mime)) throw new AppError("BAD_FILE");
   const s = await db.query.sessions.findFirst({ where: eq(schema.sessions.id, sessionId) });
-  if (!s) throw new AppError("NOT_FOUND");
+  if (!s || s.kind !== "debrief") throw new AppError("NOT_FOUND");
+  // Consent gate (feature 1, Must-have): a session only gets upload slots for the
+  // tracks its mode needs, and recordings of the interviewer need stored consent.
+  const mode = s.config.debriefMode ?? "speak";
+  if (!REQUIRED_FILES[mode].includes(role)) throw new AppError("BAD_REQUEST", { message: `A ${mode} debrief can't take a ${role} recording.` });
+  if (mode !== "speak" && !s.config.consentAt) throw new AppError("CONSENT_REQUIRED");
   const path = `sessions/${sessionId}/debrief/${role}-${randomUUID().slice(0, 8)}.${extFor(mime)}`;
   const upload = await storage().signedUploadUrl(path, mime);
   return Response.json({ path, upload });

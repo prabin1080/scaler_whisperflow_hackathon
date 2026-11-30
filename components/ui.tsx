@@ -26,7 +26,10 @@ export function Shell({ title, back, children, wide }: { title?: string; back?: 
     <div className={`mx-auto flex min-h-dvh w-full ${wide ? "max-w-3xl" : "max-w-xl"} flex-col px-4 pb-16 pt-4`}>
       {health?.mock && (
         <div role="status" className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
-          Mock mode: {[health.stt === "mock" && "transcription", health.llm === "mock" && "feedback", health.tts === "mock" && "voice"].filter(Boolean).join(", ")} are simulated, not real.
+          {(() => {
+            const parts = [health.stt === "mock" && "transcription", health.llm === "mock" && "feedback", health.tts === "mock" && "voice"].filter(Boolean);
+            return `Mock mode: ${parts.join(", ")} ${parts.length === 1 ? "is" : "are"} simulated, not real.`;
+          })()}
         </div>
       )}
       {outbox && (outbox.message || !outbox.online) && (

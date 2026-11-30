@@ -195,7 +195,7 @@ export default function DebriefPage() {
         <Link href="/progress" className="flex min-h-12 items-center justify-center rounded-xl border border-line bg-card text-base font-semibold">
           See your patterns
         </Link>
-        <DeleteSessionButton sessionId={id} />
+        {!d.session.isDemo && <DeleteSessionButton sessionId={id} />}
       </div>
     </Shell>
   );

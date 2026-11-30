@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-// Starts from a clean slate: only the 4 seeded demo sessions.
+// Starts from a clean slate: only the 5 seeded demo sessions.
 async function resetToSeed(request: APIRequestContext) {
   execSync("npx tsx scripts/seed.ts", { stdio: "pipe" });
   const p = await (await request.get("/api/progress")).json();
@@ -31,10 +31,13 @@ test("pattern memory: seeded history + one new session → 'In 4 of your last 5 
   await resetToSeed(request);
 
   await page.goto("/progress");
-  await expect(page.getByTestId("session-row")).toHaveCount(4);
-  await expect(page.getByTestId("session-row").filter({ hasText: "Demo data" })).toHaveCount(4);
+  await expect(page.getByTestId("session-row")).toHaveCount(5);
+  await expect(page.getByTestId("session-row").filter({ hasText: "Demo data" })).toHaveCount(5);
+  // demo rows can't be deleted (the live link is shared)
+  await expect(page.getByTestId("session-row").getByTestId("delete-session")).toHaveCount(0);
   const salary = page.locator('[data-testid="pattern"][data-tag="salary_no_number"]');
-  await expect(salary).toContainText("In 3 of your last 4 sessions, you avoided giving a number when asked about salary.");
+  await expect(salary).toContainText("In 4 of your last 5 sessions, you avoided giving a number when asked about salary.");
+  await expect(page.getByTestId("pattern").first()).toHaveAttribute("data-tag", "salary_no_number");
 
   await sessionThatDucksSalary(request);
   await page.reload();
@@ -71,6 +74,12 @@ test("delete removes a session, its audio and its transcripts", async ({ page, r
   await page.waitForURL(/\/progress$/);
   expect((await request.get(`/api/sessions/${id}`)).status()).toBe(404);
   expect((await request.get(audio)).status()).not.toBe(200);
+});
+
+test("demo data can't be deleted, even through the API", async ({ request }) => {
+  const res = await request.delete("/api/sessions/00000000-0000-4000-8000-000000000001");
+  expect(res.status()).toBe(400);
+  expect((await request.get("/api/sessions/00000000-0000-4000-8000-000000000001")).ok()).toBe(true);
 });
 
 async function answerOnce(page: Page) {

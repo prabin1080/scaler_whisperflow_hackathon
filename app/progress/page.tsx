@@ -216,7 +216,7 @@ function SessionRow({ s, onDeleted }: { s: SessionListItem; onDeleted: () => voi
           </span>
         )}
       </Link>
-      <DeleteSessionButton sessionId={s.id} compact onDeleted={onDeleted} />
+      {!s.isDemo && <DeleteSessionButton sessionId={s.id} compact onDeleted={onDeleted} />}
     </li>
   );
 }

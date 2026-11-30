@@ -1,0 +1,111 @@
+# Rewind: everything needed to run the app.
+#
+#   docker compose up --build                      # http://localhost:3000 (passcode: rewind-demo)
+#   DOMAIN=rewind.example.com docker compose --profile https up -d --build   # live link with HTTPS
+#
+# Runs with mock speech/LLM providers (a yellow "Mock mode" banner shows) until
+# keys are put in a .env file next to this one. See .env.example and README.md.
+
+name: rewind
+
+x-db-url: &db-url postgres://rewind:${POSTGRES_PASSWORD:-rewind}@db:5432/rewind
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: rewind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rewind}
+      POSTGRES_DB: rewind
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Loopback only: lets the E2E tests reseed; never exposed to the network.
+    ports:
+      - "127.0.0.1:${DB_PORT:-54330}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rewind -d rewind"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # One-shot: applies migrations, then (re)creates the sessions labelled "Demo data".
+  # User sessions are never touched.
+  migrate:
+    build:
+      context: .
+      target: tools
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: *db-url
+      STORAGE_PROVIDER: local
+      # Providers: "mock" until keys are set (see .env.example).
+      STT_PROVIDER: ${STT_PROVIDER:-mock}
+      TTS_PROVIDER: ${TTS_PROVIDER:-mock}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
+      ELEVENLABS_STT_MODEL: ${ELEVENLABS_STT_MODEL:-scribe_v2}
+      ELEVENLABS_TTS_MODEL: ${ELEVENLABS_TTS_MODEL:-eleven_flash_v2_5}
+      STT_LANGUAGE: ${STT_LANGUAGE:-}
+      # Demo gate. Set your own values in .env for any public link.
+      DEMO_PASSCODE: ${DEMO_PASSCODE:-rewind-demo}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+    volumes:
+      - audio:/app/.data
+    healthcheck:
+      # 401 (passcode gate) still means the server is up.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Optional HTTPS front for the live link (microphone and tab capture need a
+  # secure context). Needs a public DNS name pointing at this host, and ports 80/443.
+  caddy:
+    profiles: ["https"]
+    image: caddy:2-alpine
+    environment:
+      # ${DOMAIN:-}, not ${DOMAIN:?}: compose interpolates every service, even inactive profiles.
+      DOMAIN: ${DOMAIN:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'test -n "$$DOMAIN" || { echo "Set DOMAIN (a public DNS name pointing at this host) to use the https profile." >&2; exit 1; }; exec caddy reverse-proxy --from "$$DOMAIN" --to app:3000'
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  audio:
+  caddy_data:
+  caddy_config:

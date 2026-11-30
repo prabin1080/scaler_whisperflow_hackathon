@@ -38,6 +38,7 @@ export const POST = route(async (req: Request, ctx: RouteContext<"/api/debrief/[
     files = b.data.files;
     for (const f of files) {
       if (!f.path.startsWith(`sessions/${id}/debrief/`)) throw new AppError("BAD_REQUEST", { detail: "file outside session" });
+      if (!REQUIRED_FILES[mode].includes(f.role)) throw new AppError("BAD_REQUEST", { message: `A ${mode} debrief can't take a ${f.role} recording.` });
     }
     if (mode !== "speak" && !s.config.consentAt) throw new AppError("CONSENT_REQUIRED");
     if (s.interviewerAudioDeletedAt) throw new AppError("BAD_REQUEST", { message: "This debrief's recording was already deleted." });

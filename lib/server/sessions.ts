@@ -60,6 +60,8 @@ export async function getSessionDetail(id: string, opts: { tts?: boolean } = {})
 export async function deleteSession(id: string): Promise<void> {
   const s = await db.query.sessions.findFirst({ where: eq(sessions.id, id) });
   if (!s) throw new AppError("NOT_FOUND");
+  // The live link is shared by every judge on one demo account: keep the seeded examples.
+  if (s.isDemo) throw new AppError("BAD_REQUEST", { message: "Demo data can't be deleted. Create your own debrief to try Delete." });
   await storage().removePrefix(`sessions/${id}`);
   await db.delete(sessions).where(eq(sessions.id, id));
 }

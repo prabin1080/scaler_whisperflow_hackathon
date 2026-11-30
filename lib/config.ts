@@ -21,6 +21,9 @@ export const env = {
 
 export const DEMO_USER_ID = "demo";
 
+/** The seeded two-track live debrief (Demo data) linked from the home page. See scripts/seed.ts. */
+export const DEMO_LIVE_SESSION_ID = "00000000-0000-4000-8000-000000000001";
+
 /** Static interviewer lines, pre-synthesised once and cached. */
 export const INTERRUPT_LINE = "Let me stop you there. In one line, what was the outcome?";
 export const LIMIT_STOP_LINE = "Thanks, let's leave it there.";

@@ -6,8 +6,8 @@ import "./globals.css";
 const sans = Noto_Sans({ variable: "--font-rewind", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Rewind — interview practice",
-  description: "Practise interviews out loud, get evidence-based feedback, and stop failing the same round twice.",
+  title: "Rewind — debrief your real interview",
+  description: "Talk through or record (with the interviewer's consent) a real interview, see where it likely slipped, and practise those exact questions.",
 };
 
 export const viewport: Viewport = {

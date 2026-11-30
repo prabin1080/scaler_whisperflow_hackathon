@@ -1,0 +1,25 @@
+# Never ship secrets, local data or build output into the image.
+.git
+node_modules
+.next
+.data
+.env*
+!.env.example
+*.pem
+
+# Tests and their artefacts (auth cookie, generated audio)
+test-results
+playwright-report
+tests/e2e/.auth.json
+tests/fixtures/*.wav
+
+# Generated / editor files
+*.tsbuildinfo
+next-env.d.ts
+*.log
+.vscode
+.idea
+
+# Container definitions themselves
+Dockerfile
+docker-compose.yml

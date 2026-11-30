@@ -140,3 +140,18 @@ test("consent is enforced by the API too", async ({ page }) => {
   expect(res.status()).toBe(400);
   expect((await res.json()).error.code).toBe("CONSENT_REQUIRED");
 });
+
+test("a session without consent can't upload interviewer audio", async ({ page }) => {
+  const { id } = await (await page.request.post("/api/debrief", { data: { mode: "speak" } })).json();
+  for (const role of ["interviewer", "candidate", "mixed"]) {
+    const res = await page.request.post("/api/uploads/sign", { data: { sessionId: id, role, mime: "audio/webm", size: 1000 } });
+    expect(res.status()).toBe(400);
+  }
+  const ok = await page.request.post("/api/uploads/sign", { data: { sessionId: id, role: "narration", mime: "audio/webm", size: 1000 } });
+  expect(ok.status()).toBe(200);
+  const bad = await page.request.post(`/api/debrief/${id}/analyze`, {
+    data: { files: [{ role: "interviewer", path: `sessions/${id}/debrief/interviewer-x.webm`, mime: "audio/webm" }] },
+  });
+  expect(bad.status()).toBe(400);
+  await page.request.delete(`/api/sessions/${id}`);
+});

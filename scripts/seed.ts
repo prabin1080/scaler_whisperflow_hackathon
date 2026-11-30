@@ -1,6 +1,9 @@
-// Seeds 4 past sessions labelled "Demo data" so pattern memory has history to
-// show. Word timings are synthetic (no audio); metrics, delivery feedback and
-// tags are computed by the same code that analyses real answers.
+// Seeds 5 past sessions labelled "Demo data" (Status: Simulated): 3 mock
+// interviews, 1 spoken debrief and 1 two-track live debrief, so a judge can see
+// a full report without making a call. Word timings are synthetic (no audio).
+// Transcripts, Q/A pairs and failure points are hand-written; metrics, delivery
+// feedback, tags, interviewer silences and quote alignment are computed by the
+// same code that analyses real recordings.
 //
 //   npm run seed                      (uses .env.local)
 //   DOTENV_PATH=.env.production npm run seed
@@ -192,7 +195,7 @@ const DEBRIEF = {
       tag: "salary_no_number",
       quote: "I said I am open to anything as per company norms",
       why: "Without a figure, HR likely couldn't check your expectation against the budget, which may be why she moved on quickly. It also leaves the anchor to them.",
-      fix: "Give a range based on your current CTC and market data, e.g. “I'm at 7 LPA and looking for 9 to 10.”",
+      fix: "Give a range based on your current CTC and market data, e.g. “I'm at [add number] LPA and looking for [add number] to [add number].”",
     },
     {
       title: "The introduction may have run long",
@@ -212,6 +215,78 @@ const DEBRIEF = {
     { text: "What is your expected CTC?", intent: "expected_ctc", wentBadly: true },
     { text: "Why do you want to leave your current job?", intent: "why_leaving", wentBadly: true },
   ] as const,
+};
+
+// A real interview on Google Meet, recorded live in desktop Chrome as two
+// tracks (tab audio = interviewer, mic = candidate), two days ago. As after a
+// real debrief, the interviewer's audio and words are already deleted.
+type LiveIntent = SeedAnswer["intent"];
+const LIVE = {
+  daysAgo: 2,
+  role: "Customer Success Associate",
+  company: "a SaaS startup in Pune",
+  /** the mic recorder started this much after the tab recorder */
+  candidateOffsetMs: 350,
+  turns: [
+    { speaker: "interviewer", text: "Hi, thanks for joining. Can you hear me okay?", gapMs: 700 },
+    { speaker: "candidate", text: "Yes, I can hear you clearly. Thank you for the opportunity.", gapMs: 900 },
+    { speaker: "interviewer", text: "Great. So tell me about yourself.", gapMs: 800 },
+    {
+      speaker: "candidate",
+      text: "So basically, um, I did my BBA from Nagpur, then I worked in a call centre for two years, matlab I handled customer calls for a telecom company. Then I moved to an edtech company where, um, I handle onboarding for schools, basically training teachers on our app.",
+      gapMs: 1000,
+    },
+    { speaker: "interviewer", text: "Okay. Why are you looking to leave your current company?", gapMs: 900 },
+    { speaker: "candidate", text: "Actually the growth is not there, and [pause 4] my manager does not give any recognition, so I just want a change.", gapMs: 1100 },
+    { speaker: "interviewer", text: "Hmm. Tell me about a time you turned around an unhappy customer.", gapMs: 800 },
+    {
+      speaker: "candidate",
+      text: "One school was very angry because the app was not working during exams, so we, um, we coordinated with the tech team and we resolved it, and they were happy after that.",
+      gapMs: 1000,
+    },
+    { speaker: "interviewer", text: "And what is your expected CTC?", gapMs: 800 },
+    // the interviewer then goes quiet for ~6 s
+    { speaker: "candidate", text: "Um, I am flexible, basically as per company standards, whatever is fair.", gapMs: 6200 },
+    { speaker: "interviewer", text: "Okay. Do you have any questions for me?", gapMs: 800 },
+    { speaker: "candidate", text: "No, I think everything is clear. Thank you.", gapMs: 500 },
+  ] as { speaker: "interviewer" | "candidate"; text: string; gapMs: number }[],
+  /** questions to practise: the candidate turn that answered each one (small talk is skipped) */
+  questions: [
+    { answerTurn: 3, text: "Tell me about yourself.", intent: "tmay" as LiveIntent, wentBadly: false },
+    { answerTurn: 5, text: "Why are you looking to leave your current company?", intent: "why_leaving" as LiveIntent, wentBadly: true },
+    { answerTurn: 7, text: "Tell me about a time you turned around an unhappy customer.", intent: "behavioural" as LiveIntent, wentBadly: true },
+    { answerTurn: 9, text: "What is your expected CTC?", intent: "expected_ctc" as LiveIntent, wentBadly: true },
+  ],
+  summary:
+    "The conversation likely went well on your background, but the salary answer may have left them without a number to work with, and the customer story didn't show what you personally did.",
+  failurePoints: [
+    {
+      title: "The salary answer had no number",
+      tag: "salary_no_number",
+      quote: "as per company standards, whatever is fair",
+      why: "Without a figure, they likely couldn't check your expectation against their budget. The interviewer went quiet for about 6 seconds after this answer, which may mean they were waiting for a number.",
+      fix: "Give your current CTC and a range in one sentence: “I'm at [add number] LPA and looking for [add number] to [add number].” Use your real figures.",
+    },
+    {
+      title: "Your part in the customer story wasn't clear",
+      tag: "we_not_i",
+      quote: "so we, um, we coordinated with the tech team and we resolved it",
+      why: "Every action is “we”, so the interviewer may not have been able to tell what you did yourself, and the story ends without a result they can remember.",
+      fix: "Retell it with “I” for your own actions, and end with the outcome: how fast it was fixed ([add number] days) or what the school did next.",
+    },
+    {
+      title: "The reason for leaving sounded like a complaint",
+      tag: "negative_about_employer",
+      quote: "my manager does not give any recognition",
+      why: "Criticising a current manager may have made them wonder how you'd talk about them later, even if the complaint is fair.",
+      fix: "Say what you're moving towards: more ownership of customer accounts, which this role offers.",
+    },
+  ],
+  fixes: [
+    { title: "Anchor salary with a range", action: "Prepare your current CTC and a range from two market data points, and say it in one sentence.", exercise: "Say your range out loud five times today until it feels normal." },
+    { title: "Tell customer stories with “I” and a result", action: "Use situation, what you did, and the result; say “I” for your own actions.", exercise: "Record the unhappy-school story in under 60 seconds, ending with one number." },
+    { title: "A forward-looking reason to leave", action: "Explain what you're moving towards instead of what's wrong with your manager.", exercise: "Write one sentence linking your next step to this company's customers." },
+  ],
 };
 
 async function main() {
@@ -367,7 +442,155 @@ async function main() {
     console.log(`  ${DEBRIEF.daysAgo}d ago · debrief: ${DEBRIEF.failurePoints.map((f) => f.tag).join(", ")}`);
   }
 
-  console.log("seeded 4 demo sessions");
+  // A two-track live debrief (tab audio + mic) of a real interview, two days ago.
+  {
+    const { mergeTracks, interviewerSilences } = await import("../lib/analysis/merge");
+    const { DEMO_LIVE_SESSION_ID } = await import("../lib/config");
+    type Words = ReturnType<typeof synthWords>;
+    const at = new Date(Date.now() - LIVE.daysAgo * DAY);
+    const shift = (ws: Words, by: number): Words => ws.map((w) => ({ ...w, startMs: w.startMs - by, endMs: w.endMs - by }));
+
+    // Lay the turns on one call timeline, then split them into the two recorded tracks.
+    let t = 1200;
+    const interviewerWords: Words = [];
+    const candidateWords: Words = [];
+    const turnWords: Words[] = []; // per turn, in its own track's time
+    for (const turn of LIVE.turns) {
+      const w = synthWords(turn.text, { startMs: t });
+      t = w[w.length - 1].endMs + turn.gapMs;
+      const own = turn.speaker === "candidate" ? shift(w, LIVE.candidateOffsetMs) : w;
+      (turn.speaker === "candidate" ? candidateWords : interviewerWords).push(...own);
+      turnWords.push(own);
+    }
+    const { turns } = mergeTracks([
+      { speaker: "interviewer", words: interviewerWords, offsetMs: 0 },
+      { speaker: "candidate", words: candidateWords, offsetMs: LIVE.candidateOffsetMs },
+    ]);
+    const silences = interviewerSilences(turns).map((x) => ({ atMs: x.afterCandidateTurnEndMs, durationMs: x.durationMs }));
+
+    const [s] = await db
+      .insert(sessions)
+      .values({
+        id: DEMO_LIVE_SESSION_ID,
+        kind: "debrief",
+        status: "complete",
+        isDemo: true,
+        config: { ...DEFAULT_CONFIG, role: LIVE.role, company: LIVE.company, round: "hiring_manager", debriefMode: "live", consentAt: at.toISOString() },
+        createdAt: at,
+        completedAt: new Date(at.getTime() + 3 * 60 * 1000),
+        interviewerAudioDeletedAt: new Date(at.getTime() + 3 * 60 * 1000),
+      })
+      .returning();
+    const [anchor] = await db.insert(questions).values({ sessionId: s.id, position: 0, kind: "debrief", text: "Recorded interview", createdAt: at }).returning();
+
+    // Both tracks as the real pipeline leaves them: candidate words kept, interviewer audio and words deleted.
+    const base = { questionId: anchor.id, sessionId: s.id, sttProvider: "demo", fillersPreserved: true, status: "analyzed" as const, createdAt: at };
+    const candDuration = candidateWords[candidateWords.length - 1].endMs + 500;
+    const [cand] = await db
+      .insert(attempts)
+      .values({
+        ...base,
+        attemptNo: 1,
+        track: "candidate",
+        durationMs: candDuration,
+        words: candidateWords,
+        transcript: candidateWords.map((w) => w.text).join(" "),
+        metrics: computeMetrics(candidateWords, { pauseThresholdMs: 3000, durationMs: candDuration, fillersPreserved: true }),
+      })
+      .returning();
+    const intDuration = interviewerWords[interviewerWords.length - 1].endMs + 500;
+    await db.insert(attempts).values({
+      ...base,
+      attemptNo: 2,
+      track: "interviewer",
+      durationMs: intDuration,
+      words: [],
+      transcript: "",
+      metrics: computeMetrics(interviewerWords, { pauseThresholdMs: 3000, durationMs: intDuration, fillersPreserved: true }),
+    });
+
+    const failurePoints: { itemId: string; title: string }[] = [];
+    for (const fp of LIVE.failurePoints) {
+      const hit = align(fp.quote, candidateWords);
+      const [row] = await db
+        .insert(feedbackItems)
+        .values({
+          attemptId: cand.id,
+          sessionId: s.id,
+          source: "debrief",
+          kind: "issue",
+          dimension: "debrief",
+          tag: fp.tag,
+          severity: "high",
+          quote: hit.text,
+          startMs: hit.startMs,
+          endMs: hit.endMs,
+          speaker: "candidate",
+          why: fp.why,
+          fix: fp.fix,
+          createdAt: at,
+        })
+        .returning({ id: feedbackItems.id });
+      failurePoints.push({ itemId: row.id, title: fp.title });
+    }
+
+    // Each question keeps the candidate's real answer (a clip of the mic track) as the "before".
+    const qs = [];
+    const clipTags = new Set<string>();
+    for (const [i, q] of LIVE.questions.entries()) {
+      const [row] = await db
+        .insert(questions)
+        .values({ sessionId: s.id, position: i + 1, kind: "debrief", intent: q.intent, text: q.text, reason: q.wentBadly ? "went_badly" : null, createdAt: at })
+        .returning();
+      const answer = turnWords[q.answerTurn];
+      const clipStart = Math.max(0, answer[0].startMs - 300);
+      const clipEnd = answer[answer.length - 1].endMs + 300;
+      const words = shift(answer, clipStart);
+      const metrics = computeMetrics(words, { pauseThresholdMs: 3000, fillersPreserved: true });
+      const [a] = await db
+        .insert(attempts)
+        .values({
+          questionId: row.id,
+          sessionId: s.id,
+          attemptNo: 1,
+          track: "candidate",
+          durationMs: clipEnd - clipStart,
+          words,
+          transcript: words.map((w) => w.text).join(" "),
+          metrics,
+          sttProvider: "demo",
+          fillersPreserved: true,
+          status: "analyzed",
+          analysis: { source: "debrief_clip", seeded: true },
+          createdAt: at,
+        })
+        .returning();
+      const delivery = deliveryItems(words, metrics, { intent: q.intent, answerLimitS: 90, interrupted: false }).filter((x) => !violatesFeedbackPolicy(x.why, x.fix));
+      if (delivery.length) await db.insert(feedbackItems).values(delivery.map((it) => ({ ...it, attemptId: a.id, sessionId: s.id, createdAt: at })));
+      delivery.forEach((d) => clipTags.add(d.tag));
+      qs.push({ questionId: row.id, text: q.text, intent: q.intent, wentBadly: q.wentBadly, hasBefore: true });
+    }
+
+    await db
+      .update(sessions)
+      .set({
+        result: {
+          status: "complete",
+          files: [],
+          summary: LIVE.summary,
+          failurePoints,
+          fixes: LIVE.fixes,
+          questions: qs,
+          interviewerSilences: silences,
+          assumedInterviewer: null,
+          droppedQuotes: 0,
+        },
+      })
+      .where(eq(sessions.id, s.id));
+    console.log(`  ${LIVE.daysAgo}d ago · live debrief: ${LIVE.failurePoints.map((f) => f.tag).join(", ")}; clips: ${[...clipTags].join(", ")}; silences: ${silences.map((x) => `${x.durationMs} ms`).join(", ")}`);
+  }
+
+  console.log("seeded 5 demo sessions");
   process.exit(0);
 }
 
